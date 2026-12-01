@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+
+env:
+  PLUGIN_PATH: app/Vito/Plugins/Francescomalatesta/OvhDnsPlugin
+
+jobs:
+  tests:
+    name: Tests against Vito 4.x
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+
+      - name: Checkout VitoDeploy
+        uses: actions/checkout@v4
+        with:
+          repository: vitodeploy/vito
+          ref: 4.x
+          path: vito
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: ftp, intl, zip, sqlite3, pdo_sqlite
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: vito/vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('vito/composer.lock') }}
+
+      - name: Install VitoDeploy dependencies
+        working-directory: vito
+        run: composer install --prefer-dist --no-progress --no-interaction --no-scripts
+
+      - name: Install the plugin into VitoDeploy
+        run: |
+          mkdir -p "vito/${PLUGIN_PATH}"
+          rsync -a --exclude .git plugin/ "vito/${PLUGIN_PATH}/"
+
+      - name: Prepare the application
+        working-directory: vito
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch storage/database-test.sqlite
+
+      - name: Code style (Pint)
+        working-directory: vito
+        run: vendor/bin/pint --test "${PLUGIN_PATH}"
+
+      - name: Static analysis (PHPStan)
+        working-directory: vito
+        run: vendor/bin/phpstan analyse --no-progress --level=8 --memory-limit=1G "${PLUGIN_PATH}/Plugin.php" "${PLUGIN_PATH}/DNSProviders" "${PLUGIN_PATH}/Support"
+
+      - name: Tests
+        working-directory: vito
+        run: vendor/bin/pest "${PLUGIN_PATH}/tests"
