@@ -66,12 +66,17 @@ The plugin uses the classic OVHcloud API credentials: an **application key**, an
 The OVH API schema leaves a few details undocumented (minimum TTL, TXT quoting, how targets without a trailing dot
 are read, batch reads). `scripts/probe.php` checks them on a real zone: it creates a handful of records under a
 random `_vito-probe-*` subdomain, prints what OVH stored and what the published zone file contains, then deletes
-them. It needs PHP 8.1+ with curl and no other dependency, and the same keys as the plugin.
+them. It needs PHP 8.1+ with curl and no other dependency, and the same keys as the plugin. The script is not part of
+the archive Vito installs, so download it first:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/francescomalatesta/ovh-dns-plugin/main/scripts/probe.php
+```
 
 ```bash
 OVH_ENDPOINT=ovh-eu \
 OVH_APPLICATION_KEY=... OVH_APPLICATION_SECRET=... OVH_CONSUMER_KEY=... \
-OVH_ZONE=example.com php scripts/probe.php
+OVH_ZONE=example.com php probe.php
 ```
 
 ## Development
