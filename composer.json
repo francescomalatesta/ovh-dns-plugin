@@ -3,7 +3,7 @@
     "name": "francescomalatesta/ovh-dns-plugin",
     "description": "OVHcloud DNS provider for VitoDeploy",
     "version": "0.1.0",
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "type": "vito-plugin",
     "require": {
         "php": "^8.4"

@@ -137,4 +137,4 @@ never moved: if the computed version already exists, the workflow stops with an 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE), the same licence as VitoDeploy.
