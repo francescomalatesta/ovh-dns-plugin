@@ -1,68 +1,47 @@
-name: CI
+name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "17 5 * * 1"
 
-env:
-  PLUGIN_PATH: app/Vito/Plugins/Francescomalatesta/OvhDnsPlugin
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  tests:
-    name: Tests against Vito 4.x
+  checks:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout plugin
-        uses: actions/checkout@v4
-        with:
-          path: plugin
+      - uses: actions/checkout@v4
 
-      - name: Checkout VitoDeploy
-        uses: actions/checkout@v4
-        with:
-          repository: vitodeploy/vito
-          ref: 4.x
-          path: vito
-
-      - uses: shivammathur/setup-php@v2
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
-          extensions: ftp, intl, zip, sqlite3, pdo_sqlite
+          extensions: intl, zip, ftp, pdo_sqlite, sqlite3
           coverage: none
 
-      - name: Cache Composer packages
+      - name: Cache Vito dependencies
         uses: actions/cache@v4
         with:
-          path: vito/vendor
-          key: composer-${{ runner.os }}-${{ hashFiles('vito/composer.lock') }}
+          path: .vito/vendor
+          key: vito-vendor-${{ hashFiles('scripts/env.sh') }}
 
-      - name: Install VitoDeploy dependencies
-        working-directory: vito
-        run: composer install --prefer-dist --no-progress --no-interaction --no-scripts
+      - name: Release script tests
+        run: python3 -m unittest discover -s scripts/tests
 
-      - name: Install the plugin into VitoDeploy
-        run: |
-          mkdir -p "vito/${PLUGIN_PATH}"
-          rsync -a --exclude .git plugin/ "vito/${PLUGIN_PATH}/"
+      - name: Set up Vito
+        run: scripts/setup.sh
 
-      - name: Prepare the application
-        working-directory: vito
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-          touch storage/database-test.sqlite
-
-      - name: Code style (Pint)
-        working-directory: vito
-        run: vendor/bin/pint --test "${PLUGIN_PATH}"
-
-      - name: Static analysis (PHPStan)
-        working-directory: vito
-        run: vendor/bin/phpstan analyse --no-progress --level=8 --memory-limit=1G "${PLUGIN_PATH}/Plugin.php" "${PLUGIN_PATH}/DNSProviders" "${PLUGIN_PATH}/Support"
+      - name: Lint
+        run: scripts/lint.sh
 
       - name: Tests
-        working-directory: vito
-        run: vendor/bin/pest "${PLUGIN_PATH}/tests"
+        run: scripts/test.sh
+
+      - name: Release archive installs in Vito
+        run: scripts/release-check.sh

@@ -1,3 +1,7 @@
-/vendor
-.phpunit.result.cache
+# Vito checkout used to run the plugin's tests (scripts/setup.sh)
+/.vito/
+
+# Python bytecode from scripts/tests
+__pycache__/
+
 .DS_Store

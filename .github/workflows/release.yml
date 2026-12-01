@@ -1,0 +1,86 @@
+name: release
+
+# Releases what CHANGELOG.md says is new, after CI passes on main.
+# The version comes from scripts/release.py (see its docstring for the rules).
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Force the version bump instead of computing it from the changelog
+        type: choice
+        options: ["", patch, minor, major]
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check that main is still the commit CI tested
+        id: fresh
+        if: github.event_name == 'workflow_run'
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$TESTED_SHA" ]; then
+            echo "main moved past $TESTED_SHA: the CI run of the newer commit releases it."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Plan the release
+        id: plan
+        if: steps.fresh.outputs.skip != 'true'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          python3 scripts/release.py plan --changelog CHANGELOG.md --tags "$(git tag -l)" ${BUMP:+--bump "$BUMP"} > "$RUNNER_TEMP/plan.json"
+          cat "$RUNNER_TEMP/plan.json"
+          jq -r '.notes' "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/notes.md"
+          echo "action=$(jq -r '.action' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r '.version // ""' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Commit the changelog and manifest for the new version
+        if: steps.plan.outputs.action == 'release'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          python3 scripts/release.py apply --changelog CHANGELOG.md --manifest composer.json --version "$VERSION" --today "$(date -u +%F)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "Release $VERSION" -- CHANGELOG.md composer.json
+          git push origin HEAD:main
+
+      - name: Tag and publish the release
+        if: steps.plan.outputs.action == 'release' || steps.plan.outputs.action == 'publish-existing'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists; releases never move a tag."
+            exit 1
+          fi
+          gh release create "v$VERSION" \
+            --target "$(git rev-parse HEAD)" \
+            --title "v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest

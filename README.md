@@ -4,7 +4,7 @@ A [VitoDeploy](https://vitodeploy.com) 4.x plugin that adds **OVHcloud** as a DN
 list your OVHcloud zones and manage their records, including the records it creates on its own:
 pointing a domain at a server and the `_acme-challenge` TXT records used for wildcard Let's Encrypt certificates.
 
-> Status: early. Unit and feature tests run against a Vito 4.x checkout with a faked OVH API;
+> Status: early. The tests run against a Vito 4.x checkout with a faked OVH API;
 > see [Verifying on your account](#verifying-on-your-account) before relying on it in production.
 
 ## Installation
@@ -76,20 +76,59 @@ OVH_ZONE=example.com php scripts/probe.php
 
 ## Development
 
-The tests run inside a Vito checkout, because the plugin extends Vito's own classes:
+The plugin runs inside Vito, so its checks run in a Vito checkout pinned in `scripts/env.sh` (`VITO_REF`) and kept in
+the git-ignored `.vito/`. You need PHP 8.4 with the `intl`, `zip`, `ftp` and `pdo_sqlite` extensions, Composer, git,
+Python 3 and `ssh-keygen`.
 
 ```bash
-git clone -b 4.x https://github.com/vitodeploy/vito.git
-cd vito && composer install
-mkdir -p app/Vito/Plugins/Francescomalatesta
-git clone https://github.com/francescomalatesta/ovh-dns-plugin.git app/Vito/Plugins/Francescomalatesta/OvhDnsPlugin
-cp .env.example .env && php artisan key:generate && touch storage/database-test.sqlite
-vendor/bin/pest app/Vito/Plugins/Francescomalatesta/OvhDnsPlugin/tests
+scripts/setup.sh
 ```
 
-The signature tests use the reference vectors of the official
-[python-ovh](https://github.com/ovh/python-ovh) client. CI runs Pint, PHPStan (level 8) and the tests against the
-`4.x` branch of Vito.
+```bash
+scripts/test.sh
+```
+
+```bash
+scripts/lint.sh
+```
+
+```bash
+scripts/release-check.sh
+```
+
+- `scripts/setup.sh` clones Vito at the pinned commit, installs its dependencies, prepares the SQLite test database
+  and copies the plugin in.
+- `scripts/test.sh` runs the Pest tests. Every OVH call is faked, so they never touch a real account. Arguments go to
+  Pest, for example `--filter=refresh`.
+- `scripts/lint.sh` runs Pint with Vito's rules and PHPStan at level 8. `--fix` applies Pint's fixes to this repository.
+- `scripts/release-check.sh` builds the archive GitHub serves for a release and installs, enables and boots it with
+  Vito's own plugin actions.
+
+Without PHP 8.4 on your machine, set `PHP_RUN` to a command prefix that runs PHP 8.4 in the Vito checkout, for example
+a Docker image that also has `ssh-keygen` (see `scripts/env.sh`).
+
+The signature tests use the reference vectors of the official [python-ovh](https://github.com/ovh/python-ovh) client.
+
+To work on the plugin in a running Vito, put the repository in `app/Vito/Plugins/Francescomalatesta/OvhDnsPlugin` of
+that Vito and install it from the **Discover** tab.
+
+## Releases
+
+Releases are automatic. Describe every change that matters to users under `## [Unreleased]` in `CHANGELOG.md`, in the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sections. When CI passes on `main`, the `release` workflow
+picks the next version from those sections, moves the entries into a dated version section, sets the same version in
+`composer.json`, commits both, then creates the tag and the GitHub release. Vito installs from that release.
+
+| Under `[Unreleased]` | Next version from 1.0.0 on | Before 1.0.0 |
+|---|---|---|
+| `### Removed`, or an entry starting with `**BREAKING**` | major | minor |
+| `### Added`, `### Changed` or `### Deprecated` | minor | minor |
+| only `### Fixed` and/or `### Security` | patch | patch |
+| nothing | no release | no release |
+
+To force a bump, for example to publish 1.0.0, run the `release` workflow by hand from the Actions tab and choose
+`major`, `minor` or `patch`. Changes to tests, scripts or docs need no changelog entry and make no release. A tag is
+never moved: if the computed version already exists, the workflow stops with an error.
 
 ## License
 
