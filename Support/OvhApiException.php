@@ -8,15 +8,8 @@ use Throwable;
 
 final class OvhApiException extends RuntimeException
 {
-    /**
-     * @param  string  $reason  the message OVH gave, without the status prefix
-     */
-    public function __construct(
-        string $message,
-        public readonly int $status = 0,
-        ?Throwable $previous = null,
-        public readonly string $reason = '',
-    ) {
+    public function __construct(string $message, public readonly int $status = 0, ?Throwable $previous = null)
+    {
         parent::__construct($message, $status, $previous);
     }
 
@@ -28,6 +21,6 @@ final class OvhApiException extends RuntimeException
             $message = trim($response->body()) ?: $response->reason();
         }
 
-        return new self("OVH API error ({$response->status()}): {$message}", $response->status(), reason: $message);
+        return new self("OVH API error ({$response->status()}): {$message}", $response->status());
     }
 }

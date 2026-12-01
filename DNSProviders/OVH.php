@@ -15,16 +15,6 @@ class OVH extends AbstractDNSProvider
 {
     private const array CREDENTIAL_FIELDS = ['endpoint', 'application_key', 'application_secret', 'consumer_key'];
 
-    /** What to check, keyed by a fragment of the error OVH returns when it refuses the credentials. */
-    private const array CONNECTION_HINTS = [
-        'not been granted' => 'Give the consumer key the GET /domain/zone right, plus GET, POST, PUT and DELETE on /domain/zone/*.',
-        'credential is not valid' => 'The consumer key has not been validated yet, or has expired: open its validation link, or create a new one.',
-        'credential does not exist' => 'Check the consumer key: OVHcloud does not know it.',
-        'application key is invalid' => 'Check the application key and the API region: keys only work in the region where they were created.',
-        'invalid signature' => 'Check the application secret.',
-        'out of time' => 'The clock of the Vito server is too far from the OVHcloud one.',
-    ];
-
     private const int REFRESH_ATTEMPTS = 2;
 
     private const int REFRESH_RETRY_MILLISECONDS = 500;
@@ -58,7 +48,7 @@ class OVH extends AbstractDNSProvider
     {
         $data = [];
         foreach (self::CREDENTIAL_FIELDS as $field) {
-            $data[$field] = trim((string) ($input[$field] ?? ''));
+            $data[$field] = (string) ($input[$field] ?? '');
         }
 
         return $data;
@@ -99,8 +89,8 @@ class OVH extends AbstractDNSProvider
         $needsReconnect = false;
 
         foreach (self::CREDENTIAL_FIELDS as $field) {
-            $value = is_string($input[$field] ?? null) ? trim($input[$field]) : '';
-            if ($value === '' || $value === ($credentials[$field] ?? null)) {
+            $value = $input[$field] ?? null;
+            if (! is_string($value) || $value === '' || $value === ($credentials[$field] ?? null)) {
                 continue;
             }
 
@@ -112,12 +102,7 @@ class OVH extends AbstractDNSProvider
     }
 
     /**
-     * When OVH refuses the credentials, a validation error says why and what to check,
-     * instead of Vito's generic "Couldn't connect" message.
-     *
      * @param  array<string, mixed>  $credentials
-     *
-     * @throws ValidationException
      */
     public function connect(array $credentials): bool
     {
@@ -125,12 +110,6 @@ class OVH extends AbstractDNSProvider
             OvhClient::fromCredentials($credentials)->get('/domain/zone');
 
             return true;
-        } catch (OvhApiException $e) {
-            Log::warning('OVH DNS connection failed', ['error' => $e->getMessage()]);
-
-            throw ValidationException::withMessages([
-                'provider' => [$this->connectionError((string) ($credentials['endpoint'] ?? ''), $e)],
-            ]);
         } catch (Throwable $e) {
             Log::warning('OVH DNS connection failed', ['error' => $e->getMessage()]);
 
@@ -252,20 +231,6 @@ class OVH extends AbstractDNSProvider
         } catch (Throwable $e) {
             report($e);
         }
-    }
-
-    private function connectionError(string $endpoint, OvhApiException $e): string
-    {
-        $reason = rtrim($e->reason !== '' ? $e->reason : $e->getMessage(), '.');
-        $message = "OVHcloud ({$endpoint}) refused the connection: {$reason}.";
-
-        foreach (self::CONNECTION_HINTS as $fragment => $hint) {
-            if (str_contains(strtolower($reason), $fragment)) {
-                return $message.' '.$hint;
-            }
-        }
-
-        return $message;
     }
 
     /**

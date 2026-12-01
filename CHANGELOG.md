@@ -6,13 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-12-01
-
-### Fixed
-
-- When OVHcloud refuses the credentials, connecting the provider now shows OVHcloud's reason and what to check (missing rights, consumer key not validated, wrong region, wrong secret) instead of only "Couldn't connect to ovh"
-- Keys pasted with spaces or line breaks around them are accepted
-
 ## [0.2.0] - 2026-12-01
 
 ### Changed

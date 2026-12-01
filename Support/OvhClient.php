@@ -138,7 +138,7 @@ final class OvhClient
         try {
             $response = $request->send($method, $url);
         } catch (ConnectionException $e) {
-            throw new OvhApiException('Could not reach the OVH API: '.$e->getMessage(), 0, $e, 'the API could not be reached ('.$e->getMessage().')');
+            throw new OvhApiException('Could not reach the OVH API: '.$e->getMessage(), 0, $e);
         }
 
         return $this->decode($response);
@@ -147,7 +147,7 @@ final class OvhClient
     private function decode(mixed $response): mixed
     {
         if ($response instanceof Throwable) {
-            throw new OvhApiException('Could not reach the OVH API: '.$response->getMessage(), 0, $response, 'the API could not be reached ('.$response->getMessage().')');
+            throw new OvhApiException('Could not reach the OVH API: '.$response->getMessage(), 0, $response);
         }
 
         if (! $response instanceof Response) {
