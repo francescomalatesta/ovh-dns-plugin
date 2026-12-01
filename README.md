@@ -42,6 +42,18 @@ The plugin uses the classic OVHcloud API credentials: an **application key**, an
 3. In Vito go to *Settings → DNS Providers → Connect*, choose **OVHcloud**, select the API region
    (`ovh-eu`, `ovh-ca` or `ovh-us`) and paste the three keys.
 
+### If the connection fails
+
+Vito shows the reason OVHcloud gave. The usual ones:
+
+| OVHcloud says | What to check |
+|---|---|
+| This call has not been granted | The consumer key lacks a right: it needs `GET /domain/zone` as well as the `/domain/zone/*` rights above |
+| This credential is not valid | The consumer key was never validated (open its validation link) or has expired |
+| This credential does not exist | The consumer key is mistyped |
+| This application key is invalid | The application key is mistyped, or the API region does not match the site the keys were created on |
+| Invalid signature | The application secret is mistyped |
+
 ## How records are handled
 
 - **Names.** Vito uses fully qualified names (`app.example.com`) while OVH stores subdomains relative to the zone

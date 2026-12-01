@@ -20,7 +20,7 @@ class FakeOvh
     /** @var array<string, int> */
     public array $refreshes = [];
 
-    /** @var array<string, int> */
+    /** @var array<string, array{times: int, status: int, message: string}> */
     public array $failures = [];
 
     private int $nextId = 1000;
@@ -55,9 +55,9 @@ class FakeOvh
         return $id;
     }
 
-    public function failNext(string $method, string $pathSuffix, int $times = 1): self
+    public function failNext(string $method, string $pathSuffix, int $times = 1, int $status = 500, string $message = 'Simulated OVH failure'): self
     {
-        $this->failures[$method.' '.$pathSuffix] = $times;
+        $this->failures[$method.' '.$pathSuffix] = compact('times', 'status', 'message');
 
         return $this;
     }
@@ -67,12 +67,12 @@ class FakeOvh
         $method = $request->method();
         $path = (string) preg_replace('#^https://[^/]+/1\.0#', '', strtok($request->url(), '?'));
 
-        foreach ($this->failures as $key => $times) {
+        foreach ($this->failures as $key => $failure) {
             [$failMethod, $suffix] = explode(' ', $key, 2);
-            if ($times > 0 && $failMethod === $method && str_ends_with($path, $suffix)) {
-                $this->failures[$key]--;
+            if ($failure['times'] > 0 && $failMethod === $method && str_ends_with($path, $suffix)) {
+                $this->failures[$key]['times']--;
 
-                return Http::response(['message' => 'Simulated OVH failure'], 500);
+                return Http::response(['message' => $failure['message']], $failure['status']);
             }
         }
 

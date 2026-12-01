@@ -120,10 +120,43 @@ describe('credentials', function () {
             && $request->header('X-Ovh-Application')[0] === 'other-ak');
     });
 
-    test('connect fails when OVH refuses the credentials', function () {
-        $this->ovh->failNext('GET', '/domain/zone');
+    test('a refused connection explains why and what to check', function (int $status, string $ovhMessage, string $hint) {
+        $this->ovh->failNext('GET', '/domain/zone', status: $status, message: $ovhMessage);
 
-        expect($this->provider->connect($this->dnsProvider->credentials))->toBeFalse();
+        try {
+            $this->provider->connect($this->dnsProvider->credentials);
+            $this->fail('Expected a validation exception');
+        } catch (ValidationException $e) {
+            expect($e->errors()['provider'][0])
+                ->toContain('ovh-eu')
+                ->toContain($ovhMessage)
+                ->toContain($hint);
+        }
+    })->with([
+        'missing right' => [403, 'This call has not been granted', 'GET /domain/zone'],
+        'unvalidated consumer key' => [403, 'This credential is not valid', 'consumer key'],
+        'unknown consumer key' => [403, 'This credential does not exist', 'consumer key'],
+        'wrong region or application key' => [403, 'This application key is invalid', 'region'],
+        'wrong application secret' => [400, 'Invalid signature', 'application secret'],
+    ]);
+
+    test('an unexpected refusal still shows the OVH message', function () {
+        $this->ovh->failNext('GET', '/domain/zone', status: 500, message: 'Internal server error');
+
+        expect(fn () => $this->provider->connect($this->dnsProvider->credentials))
+            ->toThrow(ValidationException::class, 'Internal server error');
+    });
+
+    test('credentials pasted with surrounding spaces are trimmed', function () {
+        expect($this->provider->credentialData([
+            'endpoint' => 'ovh-eu',
+            'application_key' => " ak \n",
+            'application_secret' => ' as',
+            'consumer_key' => "ck\t",
+        ]))->toBe(['endpoint' => 'ovh-eu', 'application_key' => 'ak', 'application_secret' => 'as', 'consumer_key' => 'ck']);
+
+        [$credentials] = $this->provider->mergeEditData(['consumer_key' => ' new-ck ']);
+        expect($credentials['consumer_key'])->toBe('new-ck');
     });
 });
 
