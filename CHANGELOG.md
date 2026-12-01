@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
 ### Changed
 
 - The plugin is now licensed under the GNU Affero General Public License v3.0, the same licence as VitoDeploy, instead of MIT
