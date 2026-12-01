@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 ### Added
 
 - OVHcloud as a DNS provider in Vito, for the EU, CA and US API regions, connected with an application key, application secret and consumer key
